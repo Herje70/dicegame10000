@@ -351,15 +351,71 @@ fun GameScreen(players: List<Player>, onGameOver: (Player) -> Unit, onCancel: ()
             modifier = Modifier.padding(bottom = 16.dp)
         )
 
-        // Direkte Punkte-Eingabe
-        OutlinedTextField(
-            value = currentTurnScoreInput,
-            onValueChange = { currentTurnScoreInput = it.filter { c -> c.isDigit() } },
-            label = { Text("Punkte dieses Wurfs") },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp),
-            singleLine = true,
-            suffix = { Text("Pkt") }
-        )
+        // Anzeige der aktuellen Eingabe
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 32.dp, vertical = 8.dp),
+            shape = RoundedCornerShape(8.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            color = MaterialTheme.colorScheme.surface
+        ) {
+            Row(
+                modifier = Modifier.padding(16.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (currentTurnScoreInput.isEmpty()) "0" else currentTurnScoreInput,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = " Pkt",
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(start = 4.dp)
+                )
+            }
+        }
+
+        // Custom Numeric Keypad
+        Column(
+            modifier = Modifier
+                .padding(vertical = 8.dp)
+                .fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            val keys = listOf(
+                listOf("1", "2", "3"),
+                listOf("4", "5", "6"),
+                listOf("7", "8", "9"),
+                listOf("C", "0", "⌫")
+            )
+
+            keys.forEach { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    row.forEach { key ->
+                        KeypadButton(
+                            text = key,
+                            onClick = {
+                                when (key) {
+                                    "C" -> currentTurnScoreInput = ""
+                                    "⌫" -> if (currentTurnScoreInput.isNotEmpty()) {
+                                        currentTurnScoreInput = currentTurnScoreInput.dropLast(1)
+                                    }
+                                    else -> if (currentTurnScoreInput.length < 5) {
+                                        currentTurnScoreInput += key
+                                    }
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+        }
 
         Spacer(modifier = Modifier.weight(1f))
 
@@ -409,15 +465,49 @@ fun GameScreen(players: List<Player>, onGameOver: (Player) -> Unit, onCancel: ()
             onDismissRequest = { showCorrectionDialog = false },
             title = { Text("Punktestand korrigieren") },
             text = {
-                Column {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("Korrigiere den Punktestand für ${activePlayer.name}:")
-                    Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = scoreToCorrect,
-                        onValueChange = { scoreToCorrect = it.filter { c -> c.isDigit() } },
-                        label = { Text("Punkte") },
-                        singleLine = true
+                    Spacer(modifier = Modifier.height(16.dp))
+                    
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    ) {
+                        Text(
+                            text = scoreToCorrect.ifEmpty { "0" } + " Pkt",
+                            modifier = Modifier.padding(16.dp),
+                            textAlign = TextAlign.Center,
+                            style = MaterialTheme.typography.headlineSmall
+                        )
+                    }
+                    
+                    Spacer(modifier = Modifier.height(16.dp))
+                    
+                    // Mini Keypad für den Dialog
+                    val dialogKeys = listOf(
+                        listOf("1", "2", "3"),
+                        listOf("4", "5", "6"),
+                        listOf("7", "8", "9"),
+                        listOf("C", "0", "⌫")
                     )
+                    
+                    dialogKeys.forEach { row ->
+                        Row(horizontalArrangement = Arrangement.Center) {
+                            row.forEach { key ->
+                                KeypadButton(
+                                    text = key,
+                                    onClick = {
+                                        when (key) {
+                                            "C" -> scoreToCorrect = ""
+                                            "⌫" -> if (scoreToCorrect.isNotEmpty()) scoreToCorrect = scoreToCorrect.dropLast(1)
+                                            else -> if (scoreToCorrect.length < 5) scoreToCorrect += key
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
                 }
             },
             confirmButton = {
@@ -607,4 +697,29 @@ fun calculateTurnScore(dice: List<Int>): Int {
     score += counts[5] * 50
     
     return score
+}
+
+@Composable
+fun KeypadButton(text: String, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier
+            .padding(4.dp)
+            .size(width = 80.dp, height = 50.dp),
+        shape = RoundedCornerShape(8.dp),
+        color = when (text) {
+            "C" -> MaterialTheme.colorScheme.errorContainer
+            "⌫" -> MaterialTheme.colorScheme.secondaryContainer
+            else -> MaterialTheme.colorScheme.surfaceVariant
+        },
+        tonalElevation = 2.dp
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
 }
