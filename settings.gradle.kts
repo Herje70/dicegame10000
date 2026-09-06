@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "dicegame10000"
+rootProject.name = "Würfeln"
 include(":app")

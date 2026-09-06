@@ -4,15 +4,19 @@ import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.core.content.edit
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -21,10 +25,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.dicegame10000.ui.theme.Dicegame10000Theme
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -35,7 +41,7 @@ data class Player(val name: String, var score: Int = 0)
 data class GameRecord(
     val id: String = UUID.randomUUID().toString(),
     val timestamp: Long,
-    val playerResults: List<PlayerResult>
+    val playerResults: List<PlayerResult>,
 )
 
 data class PlayerResult(val name: String, val score: Int, val rank: Int)
@@ -47,10 +53,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme {
+            Dicegame10000Theme {
                 Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
+                    modifier = Modifier.fillMaxSize().systemBarsPadding(),
+                    color = MaterialTheme.colorScheme.background,
                 ) {
                     GameApp()
                 }
@@ -86,7 +92,7 @@ class HistoryManager(context: Context) {
         
         // Einfaches Parsing (da wir kein GSON/Kotlinx nutzen wollen um Abhängigkeiten zu minimieren)
         return try {
-            raw.split("|||").filter { it.isNotBlank() }.map { recordStr ->
+            raw.split("|||").asSequence().filter { it.isNotBlank() }.map { recordStr ->
                 val parts = recordStr.split(";;;")
                 val timestamp = parts[1].toLong()
                 val results = parts[2].split("###").map { resStr ->
@@ -94,7 +100,7 @@ class HistoryManager(context: Context) {
                     PlayerResult(rParts[0], rParts[1].toInt(), rParts[2].toInt())
                 }
                 GameRecord(parts[0], timestamp, results)
-            }
+            }.toList()
         } catch (_: Exception) {
             emptyList()
         }
@@ -105,11 +111,13 @@ class HistoryManager(context: Context) {
             val resStr = record.playerResults.joinToString("###") { "${it.name},${it.score},${it.rank}" }
             "${record.id};;;${record.timestamp};;;$resStr"
         }
-        prefs.edit().putString("records", raw).apply()
+        prefs.edit(commit = false) {
+            putString("records", raw)
+        }
     }
     
     fun deleteHistory() {
-        prefs.edit().clear().apply()
+        prefs.edit { clear() }
     }
 }
 
@@ -119,30 +127,35 @@ fun GameApp() {
     val historyManager = remember { HistoryManager(context) }
     var currentScreen by remember { mutableStateOf(Screen.Setup) }
     val players = remember { mutableStateListOf<Player>() }
+    val setupNames = remember { mutableStateListOf<String>() }
     var winningPlayer by remember { mutableStateOf<Player?>(null) }
 
     when (currentScreen) {
         Screen.Setup -> SetupScreen(
+            names = setupNames,
             onStartGame = { names ->
                 players.clear()
                 players.addAll(names.map { Player(it) })
                 currentScreen = Screen.Game
-            },
-            onViewHistory = { currentScreen = Screen.History }
-        )
+            }
+        ) { currentScreen = Screen.History }
         Screen.Game -> GameScreen(
             players = players,
             onGameOver = { winner ->
                 winningPlayer = winner
                 historyManager.saveGame(players)
                 currentScreen = Screen.GameOver
-            },
-            onCancel = { currentScreen = Screen.Setup }
-        )
+            }
+        ) { currentScreen = Screen.Setup }
         Screen.GameOver -> GameOverScreen(
             winner = winningPlayer,
-            onRestart = {
+            onRestartNew = {
+                setupNames.clear()
                 currentScreen = Screen.Setup
+            },
+            onRestartSame = {
+                players.forEach { it.score = 0 }
+                currentScreen = Screen.Game
             }
         )
         Screen.History -> HistoryScreen(
@@ -154,9 +167,12 @@ fun GameApp() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SetupScreen(onStartGame: (List<String>) -> Unit, onViewHistory: () -> Unit) {
+fun SetupScreen(
+    names: MutableList<String>,
+    onStartGame: (List<String>) -> Unit,
+    onViewHistory: () -> Unit
+) {
     var newName by remember { mutableStateOf("") }
-    val names = remember { mutableStateListOf<String>() }
 
     Column(
         modifier = Modifier
@@ -165,7 +181,7 @@ fun SetupScreen(onStartGame: (List<String>) -> Unit, onViewHistory: () -> Unit) 
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "Würfelspiel Tracker (1000)",
+            text = stringResource(id = R.string.app_name),
             style = MaterialTheme.typography.headlineLarge,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
@@ -184,13 +200,13 @@ fun SetupScreen(onStartGame: (List<String>) -> Unit, onViewHistory: () -> Unit) 
 
         Button(
             onClick = {
-                if (newName.isNotBlank() && names.size < 5) {
+                if (newName.isNotBlank() && (names.size < 5)) {
                     names.add(newName.trim())
                     newName = ""
                 }
             },
             modifier = Modifier.fillMaxWidth(),
-            enabled = newName.isNotBlank() && names.size < 5
+            enabled = (newName.isNotBlank() && (names.size < 5))
         ) {
             Icon(Icons.Default.Add, contentDescription = "Hinzufügen")
             Spacer(modifier = Modifier.width(8.dp))
@@ -263,7 +279,7 @@ fun GameScreen(players: List<Player>, onGameOver: (Player) -> Unit, onCancel: ()
     var turnTotalScore by remember { mutableIntStateOf(0) }
     
     // Statusvariablen
-    var showCorrectionDialog by remember { mutableStateOf(false) }
+    var showCorrectionDialog by remember { mutableStateOf(value = false) }
     var scoreToCorrect by remember { mutableStateOf("0") }
 
     val currentTurnScore = currentTurnScoreInput.toIntOrNull() ?: 0
@@ -278,6 +294,7 @@ fun GameScreen(players: List<Player>, onGameOver: (Player) -> Unit, onCancel: ()
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -294,10 +311,12 @@ fun GameScreen(players: List<Player>, onGameOver: (Player) -> Unit, onCancel: ()
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
-            IconButton(onClick = { 
-                scoreToCorrect = activePlayer.score.toString()
-                showCorrectionDialog = true 
-            }) {
+            IconButton(
+                onClick = {
+                    scoreToCorrect = activePlayer.score.toString()
+                    showCorrectionDialog = true
+                }
+            ) {
                 Icon(Icons.Default.Edit, contentDescription = "Punktestand korrigieren")
             }
         }
@@ -305,27 +324,50 @@ fun GameScreen(players: List<Player>, onGameOver: (Player) -> Unit, onCancel: ()
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 16.dp),
+                .padding(vertical = 12.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(8.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
                 players.forEachIndexed { index, player ->
                     val isActive = index == activePlayerIndex
-                    Row(
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                            .weight(1f)
+                            .padding(2.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(
+                                if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
+                                else Color.Transparent
+                            )
+                            .padding(4.dp)
                     ) {
                         Text(
-                            text = player.name + if (isActive) " 🎲" else "",
+                            text = player.name,
+                            style = MaterialTheme.typography.labelMedium,
                             fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
-                            fontSize = if (isActive) 18.sp else 16.sp
+                            maxLines = 1,
+                            textAlign = TextAlign.Center
                         )
                         Text(
-                            text = "${player.score} Pkt",
-                            fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal
+                            text = player.score.toString(),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
+                            color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimaryContainer
                         )
+                        if (isActive) {
+                            Text(
+                                text = "🎲",
+                                fontSize = 12.sp
+                            )
+                        } else {
+                            Spacer(modifier = Modifier.height(14.dp))
+                        }
                     }
                 }
             }
@@ -366,7 +408,7 @@ fun GameScreen(players: List<Player>, onGameOver: (Player) -> Unit, onCancel: ()
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (currentTurnScoreInput.isEmpty()) "0" else currentTurnScoreInput,
+                    text = currentTurnScoreInput.ifEmpty { "0" },
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -428,7 +470,7 @@ fun GameScreen(players: List<Player>, onGameOver: (Player) -> Unit, onCancel: ()
                     turnTotalScore += currentTurnScore
                     currentTurnScoreInput = ""
                 },
-                enabled = currentTurnScore > 0,
+                enabled = currentTurnScore >= 30,
                 modifier = Modifier.weight(1f).padding(end = 8.dp)
             ) {
                 Text("Weiter würfeln")
@@ -443,7 +485,7 @@ fun GameScreen(players: List<Player>, onGameOver: (Player) -> Unit, onCancel: ()
                         nextTurn()
                     }
                 },
-                enabled = potentialTurnTotal >= 300,
+                enabled = potentialTurnTotal >= 300 || (activePlayer.score + potentialTurnTotal >= 1000),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary),
                 modifier = Modifier.weight(1f).padding(start = 8.dp)
             ) {
@@ -571,7 +613,7 @@ fun HistoryScreen(historyManager: HistoryManager, onBack: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
-                Icon(Icons.Default.ArrowBack, contentDescription = "Zurück")
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück")
             }
             Text(text = "Spielverlauf", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         }
@@ -630,7 +672,7 @@ fun HistoryScreen(historyManager: HistoryManager, onBack: () -> Unit) {
 }
 
 @Composable
-fun GameOverScreen(winner: Player?, onRestart: () -> Unit) {
+fun GameOverScreen(winner: Player?, onRestartNew: () -> Unit, onRestartSame: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -660,10 +702,19 @@ fun GameOverScreen(winner: Player?, onRestart: () -> Unit) {
         Spacer(modifier = Modifier.height(48.dp))
 
         Button(
-            onClick = onRestart,
+            onClick = onRestartSame,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Neues Spiel starten")
+            Text("Nochmal mit gleichen Spielern")
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedButton(
+            onClick = onRestartNew,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Neues Spiel (andere Namen)")
         }
     }
 }
