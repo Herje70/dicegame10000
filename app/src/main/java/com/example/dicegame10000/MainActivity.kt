@@ -485,7 +485,7 @@ fun GameScreen(players: List<Player>, onGameOver: (Player) -> Unit, onCancel: ()
                         nextTurn()
                     }
                 },
-                enabled = potentialTurnTotal >= 300 || (activePlayer.score + potentialTurnTotal >= 1000),
+                enabled = potentialTurnTotal >= 30,
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary),
                 modifier = Modifier.weight(1f).padding(start = 8.dp)
             ) {
