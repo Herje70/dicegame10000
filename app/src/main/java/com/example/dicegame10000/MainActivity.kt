@@ -7,7 +7,6 @@ import androidx.activity.compose.setContent
 import androidx.core.content.edit
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -30,9 +29,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 import com.example.dicegame10000.ui.theme.Dicegame10000Theme
 import java.text.SimpleDateFormat
 import java.util.*
+
+const val TARGET_SCORE = 10000
 
 // Datenmodell für die Spieler
 data class Player(val name: String, var score: Int = 0)
@@ -174,6 +178,16 @@ fun SetupScreen(
 ) {
     var newName by remember { mutableStateOf("") }
 
+    val trimmedName = newName.trim()
+    val canAdd = trimmedName.isNotBlank() && names.size < 5 && !names.contains(trimmedName)
+
+    fun addPlayer() {
+        if (canAdd) {
+            names.add(trimmedName)
+            newName = ""
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -193,20 +207,17 @@ fun SetupScreen(
             onValueChange = { newName = it },
             label = { Text("Spielername") },
             modifier = Modifier.fillMaxWidth(),
-            singleLine = true
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { addPlayer() })
         )
 
         Spacer(modifier = Modifier.height(12.dp))
 
         Button(
-            onClick = {
-                if (newName.isNotBlank() && (names.size < 5)) {
-                    names.add(newName.trim())
-                    newName = ""
-                }
-            },
+            onClick = { addPlayer() },
             modifier = Modifier.fillMaxWidth(),
-            enabled = (newName.isNotBlank() && (names.size < 5))
+            enabled = canAdd
         ) {
             Icon(Icons.Default.Add, contentDescription = "Hinzufügen")
             Spacer(modifier = Modifier.width(8.dp))
@@ -294,11 +305,17 @@ fun GameScreen(players: List<Player>, onGameOver: (Player) -> Unit, onCancel: ()
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Row(
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
@@ -459,10 +476,10 @@ fun GameScreen(players: List<Player>, onGameOver: (Player) -> Unit, onCancel: ()
             }
         }
 
-        Spacer(modifier = Modifier.weight(1f))
+        }
 
         Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceEvenly
         ) {
             Button(
@@ -479,7 +496,7 @@ fun GameScreen(players: List<Player>, onGameOver: (Player) -> Unit, onCancel: ()
             Button(
                 onClick = {
                     activePlayer.score += potentialTurnTotal
-                    if (activePlayer.score >= 1000) {
+                    if (activePlayer.score >= TARGET_SCORE) {
                         onGameOver(activePlayer)
                     } else {
                         nextTurn()
@@ -496,9 +513,9 @@ fun GameScreen(players: List<Player>, onGameOver: (Player) -> Unit, onCancel: ()
         Button(
             onClick = { nextTurn() },
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Nullrunde / Farkle")
+            Text("Nullrunde")
         }
     }
 
@@ -569,39 +586,7 @@ fun GameScreen(players: List<Player>, onGameOver: (Player) -> Unit, onCancel: ()
     }
 }
 
-@Deprecated("Wird nicht mehr benötigt")
-@Composable
-fun DieInput(value: Int, onClick: () -> Unit) {
-    Surface(
-        modifier = Modifier
-            .size(45.dp)
-            .clickable { onClick() },
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(text = value.toString(), fontWeight = FontWeight.Bold)
-        }
-    }
-}
 
-@Deprecated("Wird nicht mehr benötigt")
-@Composable
-fun DieComponentSmall(value: Int, onClick: () -> Unit) {
-    Card(
-        modifier = Modifier
-            .size(50.dp)
-            .padding(4.dp)
-            .clickable { onClick() },
-        shape = RoundedCornerShape(8.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-    ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-            Text(text = value.toString(), fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        }
-    }
-}
 
 @Composable
 fun HistoryScreen(historyManager: HistoryManager, onBack: () -> Unit) {
@@ -719,36 +704,7 @@ fun GameOverScreen(winner: Player?, onRestartNew: () -> Unit, onRestartSame: () 
     }
 }
 
-// ... existing HistoryScreen and GameOverScreen ...
 
-// Hilfsfunktion zur Punkteberechnung aus einer Liste von Würfeln
-@Deprecated("Wird nicht mehr benötigt, da die Summe direkt eingegeben wird")
-fun calculateTurnScore(dice: List<Int>): Int {
-    if (dice.isEmpty()) return 0
-    
-    // Straße 1-6
-    if (dice.size == 6 && dice.sorted() == listOf(1, 2, 3, 4, 5, 6)) return 5000
-    
-    val counts = IntArray(7)
-    for (d in dice) counts[d]++
-    
-    var score = 0
-    
-    // Drillinge und mehr
-    for (i in 1..6) {
-        if (counts[i] >= 3) {
-            val base = if (i == 1) 1000 else i * 100
-            score += base * (counts[i] - 2)
-            counts[i] = 0
-        }
-    }
-    
-    // Einzelne 1er und 5er
-    score += counts[1] * 100
-    score += counts[5] * 50
-    
-    return score
-}
 
 @Composable
 fun KeypadButton(text: String, onClick: () -> Unit) {
