@@ -131,11 +131,14 @@ fun GameApp() {
     var currentScreen by remember { mutableStateOf(Screen.Setup) }
     val players = remember { mutableStateListOf<Player>() }
     val setupNames = remember { mutableStateListOf<String>() }
+    var targetScore by remember { mutableIntStateOf(10000) }
     var winningPlayer by remember { mutableStateOf<Player?>(null) }
 
     when (currentScreen) {
         Screen.Setup -> SetupScreen(
             names = setupNames,
+            targetScore = targetScore,
+            onTargetScoreChange = { targetScore = it },
             onStartGame = { names ->
                 players.clear()
                 players.addAll(names.map { Player(it) })
@@ -144,6 +147,7 @@ fun GameApp() {
         ) { currentScreen = Screen.History }
         Screen.Game -> GameScreen(
             players = players,
+            targetScore = targetScore,
             onGameOver = { winner ->
                 winningPlayer = winner
                 historyManager.saveGame(players)
@@ -172,6 +176,8 @@ fun GameApp() {
 @Composable
 fun SetupScreen(
     names: MutableList<String>,
+    targetScore: Int,
+    onTargetScoreChange: (Int) -> Unit,
     onStartGame: (List<String>) -> Unit,
     onViewHistory: () -> Unit
 ) {
@@ -223,7 +229,30 @@ fun SetupScreen(
             Text("Spieler hinzufügen")
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Zielpunkte:",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(1000, 5000, 10000).forEach { score ->
+                    FilterChip(
+                        selected = (targetScore == score),
+                        onClick = { onTargetScoreChange(score) },
+                        label = { Text("$score") }
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
 
         Text(
             text = "Spielerliste (${names.size}/5):",
@@ -281,7 +310,12 @@ fun SetupScreen(
 }
 
 @Composable
-fun GameScreen(players: List<Player>, onGameOver: (Player) -> Unit, onCancel: () -> Unit) {
+fun GameScreen(
+    players: List<Player>,
+    targetScore: Int = TARGET_SCORE,
+    onGameOver: (Player) -> Unit,
+    onCancel: () -> Unit
+) {
     var activePlayerIndex by remember { mutableIntStateOf(0) }
     val activePlayer = players[activePlayerIndex]
 
@@ -323,8 +357,8 @@ fun GameScreen(players: List<Player>, onGameOver: (Player) -> Unit, onCancel: ()
                 Icon(Icons.Default.Close, contentDescription = "Abbrechen")
             }
             Text(
-                text = "Spiel läuft",
-                style = MaterialTheme.typography.titleLarge,
+                text = "Ziel: $targetScore Pkt",
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
             IconButton(
@@ -495,7 +529,7 @@ fun GameScreen(players: List<Player>, onGameOver: (Player) -> Unit, onCancel: ()
             Button(
                 onClick = {
                     activePlayer.score += potentialTurnTotal
-                    if (activePlayer.score >= TARGET_SCORE) {
+                    if (activePlayer.score >= targetScore) {
                         onGameOver(activePlayer)
                     } else {
                         nextTurn()
