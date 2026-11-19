@@ -282,9 +282,9 @@ fun SetupScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf(1000, 5000, 10000).forEach { score ->
                     val labelText = when (score) {
-                        10000 -> "10.000"
-                        5000 -> "5.000"
-                        else -> "1.000"
+                        10000 -> "10K"
+                        5000 -> "5K"
+                        else -> "1K"
                     }
                     FilterChip(
                         selected = (targetScore == score),
