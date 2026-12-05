@@ -136,34 +136,18 @@ object DiceRules {
         // 1. Wenn die Runde zum Gesamtsieg reicht, sofort sichern!
         if (currentScore + turnTotal >= targetScore) return true
 
-        // 2. "Frei gewürfelt" (Hot Dice): Alle 6 Würfel wieder verfügbar -> fast immer weiter!
+        // 2. "Frei gewürfelt" (Hot Dice): Alle 6 Würfel wieder verfügbar -> weiterwürfeln außer ab 1.500 Pkt
         if (remainingDice == 0 || remainingDice == 6) {
-            // Nur stoppen, wenn die Rundenzahl extrem hoch ist (z. B. >= 2000)
-            return turnTotal >= 2000
+            return turnTotal >= 1500
         }
 
-        // 3. Risikobewertung basierend auf verbleibenden Würfeln
+        // 3. Risikobewertung: Menschliches, vernünftiges Absichern
         return when (remainingDice) {
-            1 -> {
-                // Bei 1 Würfel ist die Chance auf Nullrunde 4/6 (~67%).
-                // Wenn wir schon mind. 250 Punkte haben, sichern.
-                turnTotal >= 250
-            }
-            2 -> {
-                // Bei 2 Würfeln ist die Chance auf Nullrunde 16/36 (~44%).
-                // Ab 350 Punkten sichern.
-                turnTotal >= 350
-            }
-            3 -> {
-                // Bei 3 Würfeln ist die Chance auf Nullrunde ~28%.
-                // Ab 500 Punkten sichern.
-                turnTotal >= 500
-            }
-            else -> {
-                // 4 oder 5 Würfel: Chance auf Nullrunde < 16%.
-                // Ab 800 Punkten sichern, sonst weiter.
-                turnTotal >= 800
-            }
+            1 -> turnTotal >= 200  // 67% Nullrunden-Risiko
+            2 -> turnTotal >= 300  // 44% Nullrunden-Risiko
+            3 -> turnTotal >= 350  // 28% Nullrunden-Risiko
+            4 -> turnTotal >= 400  // 16% Nullrunden-Risiko
+            else -> turnTotal >= 500
         }
     }
 }

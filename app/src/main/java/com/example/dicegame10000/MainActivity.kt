@@ -36,7 +36,7 @@ import java.text.SimpleDateFormat
 import java.util.*
 import kotlinx.coroutines.delay
 
-const val TARGET_SCORE = 10000
+const val TARGET_SCORE = 1000
 
 // Datenmodell für die Spieler
 data class Player(val name: String, var score: Int = 0, val isVirtual: Boolean = false)
@@ -144,7 +144,7 @@ fun GameApp() {
     var currentScreen by remember { mutableStateOf(Screen.Setup) }
     val players = remember { mutableStateListOf<Player>() }
     val setupPlayers = remember { mutableStateListOf<Player>() }
-    var targetScore by remember { mutableIntStateOf(10000) }
+    var targetScore by remember { mutableIntStateOf(1000) }
     var winningPlayer by remember { mutableStateOf<Player?>(null) }
 
     when (currentScreen) {
@@ -408,8 +408,10 @@ fun GameScreen(
     var showCorrectionDialog by remember { mutableStateOf(value = false) }
     var scoreToCorrect by remember { mutableStateOf("0") }
 
-    val currentTurnScore = currentTurnScoreInput.toIntOrNull() ?: 0
-    val potentialTurnTotal = turnTotalScore + currentTurnScore
+    fun getCurrentTurnScore() = currentTurnScoreInput.toIntOrNull() ?: 0
+    fun getPotentialTurnTotal() = turnTotalScore + getCurrentTurnScore()
+    val currentTurnScore = getCurrentTurnScore()
+    val potentialTurnTotal = getPotentialTurnTotal()
 
     fun nextTurn() {
         turnTotalScore = 0
@@ -422,12 +424,13 @@ fun GameScreen(
     }
 
     fun executeWeiterWuerfeln() {
-        turnTotalScore += currentTurnScore
+        turnTotalScore += getCurrentTurnScore()
         currentTurnScoreInput = ""
     }
 
     fun executeSichern() {
-        activePlayer.score += potentialTurnTotal
+        val scoreToBank = getPotentialTurnTotal()
+        activePlayer.score += scoreToBank
         if (activePlayer.score >= targetScore) {
             onGameOver(activePlayer)
         } else {
@@ -442,7 +445,7 @@ fun GameScreen(
     fun finishBotTurnInstantly() {
         if (!activePlayer.isVirtual) return
         var rem = if (botDice.isEmpty()) 6 else (if (botDiceEval?.isHotDice == true) 6 else maxOf(1, 6 - (botDiceEval?.scoringDiceCount ?: 0)))
-        var curTurn = turnTotalScore + currentTurnScore
+        var curTurn = getPotentialTurnTotal()
         while (true) {
             val roll = DiceRules.rollDice(rem)
             val eval = DiceRules.evaluateRoll(roll)
@@ -497,10 +500,11 @@ fun GameScreen(
 
             delay(1200)
 
-            val willWin = (activePlayer.score + turnTotalScore + eval.score >= targetScore)
+            val currentTotal = turnTotalScore + eval.score
+            val willWin = (activePlayer.score + currentTotal >= targetScore)
             val shouldBank = willWin || DiceRules.shouldBank(
                 currentScore = activePlayer.score,
-                turnTotal = turnTotalScore + eval.score,
+                turnTotal = currentTotal,
                 remainingDice = remainingDice,
                 targetScore = targetScore
             )

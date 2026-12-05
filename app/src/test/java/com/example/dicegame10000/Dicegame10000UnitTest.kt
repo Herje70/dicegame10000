@@ -6,8 +6,8 @@ import org.junit.Test
 class Dicegame10000UnitTest {
 
     @Test
-    fun testTargetScoreIs10000() {
-        assertEquals(10000, TARGET_SCORE)
+    fun testTargetScoreIs1000() {
+        assertEquals(1000, TARGET_SCORE)
     }
 
     @Test
